@@ -1,11 +1,11 @@
-"""Error message catalog per SPEC §12.5.
+"""Error message catalog per the design notes
 
 Every user-facing error uses the problem + cause + fix + link template.
 Bare boto3 / urllib stack traces MUST NOT reach the user under any
 non-debug condition; they get wrapped in TranscriptionError.
 """
-from __future__ import annotations
 
+from __future__ import annotations
 
 MESSAGES: dict[str, str] = {
     "bedrock_auth_failed": (
@@ -60,8 +60,7 @@ MESSAGES: dict[str, str] = {
         "If `AWS_BEARER_TOKEN_BEDROCK` is set but your endpoint rejects it, verify the region with the `bedrock-runtime` endpoint URL."
     ),
     "missing_input_file": (
-        "The input file does not exist: {input_path}\n"
-        "Check the path and try again."
+        "The input file does not exist: {input_path}\nCheck the path and try again."
     ),
     "insights_whitelist_violation": (
         "Insights generation cited books outside the whitelist: {titles}.\n"
@@ -101,7 +100,7 @@ def format_message(category: str, **kwargs) -> str:
 
 
 class TranscriptionError(Exception):
-    """Wraps every user-facing pipeline error. See §12.5."""
+    """Wraps every user-facing pipeline error. See."""
 
     def __init__(self, category: str, **context):
         self.category = category
@@ -111,6 +110,6 @@ class TranscriptionError(Exception):
 
 class UnsupportedBedrockCombination(Exception):
     """Opus 4.7 on Bedrock rejects tool_use + response_format in the same
-    Converse call with a 400. We guard at the call site (T4.4) rather than
+    Converse call with a 400. We guard at the call site () rather than
     let the model return an opaque ValidationException.
     """

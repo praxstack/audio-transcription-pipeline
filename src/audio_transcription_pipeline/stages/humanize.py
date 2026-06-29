@@ -1,15 +1,16 @@
 """Stage 30: per-chunk humanize with corrections overlay + cross-chunk coalesce.
 
-See SPEC §5.3, §8.3, §2.S2 D-3, §2 N4-addendum.
+See the design notesS2,.
 """
+
 from __future__ import annotations
 
 import json
-from concurrent.futures import ThreadPoolExecutor, FIRST_EXCEPTION, wait
+from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any
 
-from ..bedrock_client import call_context, invoke_opus47
+from ..bedrock_client import invoke_opus47
 from ..coalesce import coalesce_speaker_blocks
 from ..corrections import apply_corrections
 from ..errors import TranscriptionError
@@ -25,14 +26,22 @@ def _turns_in_window(turns: list[dict[str, Any]], start: float, end: float) -> l
     for t in turns:
         if t["end"] <= start or t["start"] >= end:
             continue
-        out.append({"start": max(t["start"], start), "end": min(t["end"], end), "speaker": t["speaker"]})
+        out.append(
+            {"start": max(t["start"], start), "end": min(t["end"], end), "speaker": t["speaker"]}
+        )
     return out
 
 
-def _humanize_chunk(rt, chunk_index: int, chunk_start: int, chunk_end: float,
-                     corrected_text: str, turns: list[dict[str, Any]],
-                     session_start_offset_seconds: int,
-                     spell_corrections_block: str = "") -> tuple[str, dict]:
+def _humanize_chunk(
+    rt,
+    chunk_index: int,
+    chunk_start: int,
+    chunk_end: float,
+    corrected_text: str,
+    turns: list[dict[str, Any]],
+    session_start_offset_seconds: int,
+    spell_corrections_block: str = "",
+) -> tuple[str, dict]:
     window_turns = _turns_in_window(turns, chunk_start, chunk_end)
     user = HUMANIZE_USER_TEMPLATE.format(
         start=chunk_start + session_start_offset_seconds,
@@ -47,7 +56,7 @@ def _humanize_chunk(rt, chunk_index: int, chunk_start: int, chunk_end: float,
         rt,
         system=HUMANIZE_SYSTEM,
         user=user,
-        enable_prompt_cache=True,  # OD-6 (§20.4): HUMANIZE_SYSTEM is static + ~4KB
+        enable_prompt_cache=True,  # : HUMANIZE_SYSTEM is static + ~4KB
         # Thread-safe per-call stage context (parallel N=4 workers)
         call_stage="humanize",
         call_chunk_index=chunk_index,
@@ -73,27 +82,18 @@ def run_humanize(
 ) -> dict[str, Any]:
     """Run humanize across all corrected chunks; writes out_path atomically.
 
-    S2.5: manifest-based cache. Input SHAs include every corrected/chunk,
+     manifest-based cache. Input SHAs include every corrected/chunk,
     the turns list, session_start_offset_seconds, and — if provided — the
     speakers config SHA. Bumping any of these invalidates the cache.
     """
     chunks = sorted(Path(corrected_dir).glob("chunk_*.txt"))
     corrections = corrections or []
     header_lines = [
-        # T3.10: cssclass frontmatter lets Obsidian apply Devanagari-aware
-        # line-height (1.75) + Newsreader/Noto Serif Devanagari pair via the
-        # transcription-brief.css snippet's `.transcript-human` rule.
-        "---",
-        "cssclass: transcript-human",
-        "---",
-        "",
-        "# Transcript (code-switched, speaker-labeled)",
-        "_Scripting: Voxtral Small 24B + Opus 4.7 script-fix._",
-        "_Diarization: pyannote/speaker-diarization-community-1._",
+        "# Transcript (speaker-labeled)",
         "",
     ]
 
-    # S2.5: cache-key the humanize artifact. Hash every input that can affect
+    # cache-key the humanize artifact. Hash every input that can affect
     # the mapped transcript: prompt version, corrected chunks, turns, offset,
     # speakers mapping. Corrections are intentionally NOT in the key so that
     # editing corrections.jsonl invalidates via the corrected/ chunk stage,
@@ -101,11 +101,10 @@ def run_humanize(
     manifest_path = out_path.with_suffix(out_path.suffix + ".manifest.json")
     corrected_concat_sha = sha256_text("\x00".join(c.read_text(encoding="utf-8") for c in chunks))
     import json as _json
+
     turns_sha = sha256_text(_json.dumps(turns, sort_keys=True, ensure_ascii=False))
     speakers_sha = speakers_config.sha256 if speakers_config is not None else "none"
-    spell_corrections_sha = (
-        spell_corrections.sha256 if spell_corrections is not None else "none"
-    )
+    spell_corrections_sha = spell_corrections.sha256 if spell_corrections is not None else "none"
     expected = {
         "stage": "humanize",
         "prompt_version": HUMANIZE_PROMPT_VERSION,
@@ -128,12 +127,12 @@ def run_humanize(
 
     # Render the spell-corrections block once (string is reused across all chunks;
     # empty string when no corrections, so the prompt is byte-identical to the
-    # pre-T1.3 template for sessions without a dictionary).
+    # pre- template for sessions without a dictionary).
     spell_corrections_block = (
         render_spell_corrections_block(spell_corrections) if spell_corrections is not None else ""
     )
 
-    # Derive end of audio from diarization turns for last-chunk cap (SPEC §8.6 last-chunk-shorter rule)
+    # Derive end of audio from diarization turns for last-chunk cap
     _audio_end_seconds: float = max((float(t["end"]) for t in turns), default=float("inf"))
 
     def _process(i: int):
@@ -143,11 +142,20 @@ def run_humanize(
         chunk_end = min(float(chunk_start + chunk_seconds), _audio_end_seconds)
         try:
             corrected_text = apply_corrections(
-                chunk_index=i, text=chunk_path.read_text(encoding="utf-8"), entries=corrections,
+                chunk_index=i,
+                text=chunk_path.read_text(encoding="utf-8"),
+                entries=corrections,
             )
-            text, usage = _humanize_chunk(rt, i, chunk_start, chunk_end, corrected_text,
-                                           turns, session_start_offset_seconds,
-                                           spell_corrections_block=spell_corrections_block)
+            text, usage = _humanize_chunk(
+                rt,
+                i,
+                chunk_start,
+                chunk_end,
+                corrected_text,
+                turns,
+                session_start_offset_seconds,
+                spell_corrections_block=spell_corrections_block,
+            )
         except TranscriptionError as e:
             # Preserve the original category but add chunk_index so operators can triage.
             e.context["chunk_index"] = i

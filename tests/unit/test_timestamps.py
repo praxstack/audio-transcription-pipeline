@@ -1,5 +1,4 @@
-import pytest
-from audio_transcription_pipeline.timestamps import to_source_time, shift_timestamps
+from audio_transcription_pipeline.timestamps import shift_timestamps, to_source_time
 
 
 def test_to_source_time_floors_not_rounds():

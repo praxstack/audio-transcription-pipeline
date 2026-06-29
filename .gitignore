@@ -14,3 +14,10 @@ out/
 *.m4a
 *.json.tmp
 .DS_Store
+
+# autonomous-build state (never publish)
+SPEC.md
+prd.json
+progress.txt
+.agent/
+.venv/

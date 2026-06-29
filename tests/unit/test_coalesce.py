@@ -1,6 +1,5 @@
 from audio_transcription_pipeline.coalesce import coalesce_speaker_blocks, parse_blocks
 
-
 SAMPLE_MD = """**SPEAKER_00 · 00:00:00**
 hello first part
 
@@ -23,12 +22,15 @@ def test_parse_blocks_extracts_speaker_and_timestamp():
 
 
 def test_coalesce_merges_same_speaker_across_chunk_boundary():
-    out = coalesce_speaker_blocks(SAMPLE_MD, turns=[
-        {"start": 0.0, "end": 58.5, "speaker": "SPEAKER_00"},
-        {"start": 58.5, "end": 65.0, "speaker": "SPEAKER_00"},  # same speaker, crosses 60s
-        {"start": 65.0, "end": 85.0, "speaker": "SPEAKER_01"},
-        {"start": 85.0, "end": 95.0, "speaker": "SPEAKER_01"},
-    ])
+    out = coalesce_speaker_blocks(
+        SAMPLE_MD,
+        turns=[
+            {"start": 0.0, "end": 58.5, "speaker": "SPEAKER_00"},
+            {"start": 58.5, "end": 65.0, "speaker": "SPEAKER_00"},  # same speaker, crosses 60s
+            {"start": 65.0, "end": 85.0, "speaker": "SPEAKER_01"},
+            {"start": 85.0, "end": 95.0, "speaker": "SPEAKER_01"},
+        ],
+    )
     # First two SPEAKER_00 blocks (00:00:00 + 00:00:59) should be merged
     lines = out.splitlines()
     speaker_00_starts = sum(1 for ln in lines if "**SPEAKER_00" in ln)
@@ -51,7 +53,7 @@ second"""
 
 
 def test_coalesce_does_not_merge_large_gap_same_speaker():
-    """SPEC §8.3 post-condition: consecutive same-speaker blocks with gap > 1.5s
+    """the design notes post-condition: consecutive same-speaker blocks with gap > 1.5s
     and NOT crossing a chunk boundary must NOT merge (even if diarization shows
     continuous same speaker)."""
     md = """**SPEAKER_00 · 00:00:00**
@@ -67,7 +69,7 @@ much later"""
 
 
 def test_coalesce_empty_turns_does_not_merge():
-    """SPEC §20.3 E10: when pyannote returned zero turns (silent session), we
+    """the design notes when pyannote returned zero turns (silent session), we
     cannot verify continuity, so do NOT merge (safe default)."""
     md = """**SPEAKER_00 · 00:00:00**
 first

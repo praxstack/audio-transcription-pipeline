@@ -15,6 +15,7 @@ Each stage is also importable from ``audio_transcription_pipeline.stages``.
 This CLI exposes them as subcommands so a stage can be run in isolation or
 chained into your own orchestration.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,6 +27,7 @@ from . import __version__
 
 def _cmd_prepare(args: argparse.Namespace) -> int:
     from .stages.prepare import prepare_audio
+
     prepare_audio(Path(args.source), Path(args.out))
     print(f"prepared → {args.out}")
     return 0
@@ -33,6 +35,7 @@ def _cmd_prepare(args: argparse.Namespace) -> int:
 
 def _cmd_chunk(args: argparse.Namespace) -> int:
     from .stages.chunking import chunk_wav
+
     chunk_wav(Path(args.wav), Path(args.out_dir), seconds=args.seconds)
     print(f"chunked {args.wav} → {args.out_dir} ({args.seconds}s windows)")
     return 0
@@ -40,6 +43,7 @@ def _cmd_chunk(args: argparse.Namespace) -> int:
 
 def _cmd_diarize(args: argparse.Namespace) -> int:
     from .stages.diarize import run_diarization
+
     run_diarization(
         prepared_wav=Path(args.wav),
         out_json=Path(args.out),

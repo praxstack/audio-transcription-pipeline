@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from unittest.mock import MagicMock
+
 import pytest
 
 from audio_transcription_pipeline.bedrock_client import (
     extract_text,
-    invoke_voxtral,
     invoke_opus47,
+    invoke_voxtral,
 )
 from audio_transcription_pipeline.errors import TranscriptionError
 
@@ -29,9 +30,16 @@ def test_extract_text_empty_content():
 
 
 def test_extract_text_tool_use_block_skipped():
-    resp = {"output": {"message": {"content": [
-        {"toolUse": {"name": "foo"}}, {"text": "real"},
-    ]}}}
+    resp = {
+        "output": {
+            "message": {
+                "content": [
+                    {"toolUse": {"name": "foo"}},
+                    {"text": "real"},
+                ]
+            }
+        }
+    }
     assert extract_text(resp) == "real"
 
 
@@ -66,32 +74,39 @@ def test_invoke_opus47_rejects_temperature_via_bedrock_not_in_call():
     mock.converse.return_value = _response("opus output")
     invoke_opus47(mock, system="sys", user="usr")
     kwargs = mock.converse.call_args.kwargs
-    assert "temperature" not in kwargs["inferenceConfig"], \
+    assert "temperature" not in kwargs["inferenceConfig"], (
         "Opus 4.7 rejects temperature; must not be in inferenceConfig"
+    )
     assert kwargs["inferenceConfig"]["maxTokens"] == 128000
 
 
 def test_invoke_opus47_empty_response_returns_empty_string():
     mock = MagicMock()
-    mock.converse.return_value = {"output": {"message": {"content": []}},
-                                  "stopReason": "end_turn", "usage": {"inputTokens": 10, "outputTokens": 0}}
+    mock.converse.return_value = {
+        "output": {"message": {"content": []}},
+        "stopReason": "end_turn",
+        "usage": {"inputTokens": 10, "outputTokens": 0},
+    }
     text, _ = invoke_opus47(mock, system="sys", user="usr")
     assert text == ""
 
 
 def test_invoke_opus47_max_tokens_stop_reason_warns_but_returns_partial(caplog):
     import logging
+
     mock = MagicMock()
     mock.converse.return_value = _response("partial content", stop_reason="max_tokens")
     with caplog.at_level(logging.WARNING):
         text, _ = invoke_opus47(mock, system="sys", user="usr")
     assert text == "partial content"
-    assert any("max_tokens" in r.message for r in caplog.records), \
+    assert any("max_tokens" in r.message for r in caplog.records), (
         "max_tokens stopReason must log a warning (shouldn't fire at 128k cap)"
+    )
 
 
 def test_invoke_opus47_bedrock_auth_error_wrapped():
     from botocore.exceptions import ClientError
+
     mock = MagicMock()
     err = ClientError(
         error_response={"Error": {"Code": "AccessDeniedException", "Message": "denied"}},
@@ -105,6 +120,7 @@ def test_invoke_opus47_bedrock_auth_error_wrapped():
 
 def test_invoke_opus47_botocore_network_error_wrapped():
     from botocore.exceptions import EndpointConnectionError
+
     mock = MagicMock()
     err = EndpointConnectionError(endpoint_url="https://bedrock.example.com/")
     mock.converse.side_effect = err
@@ -116,6 +132,7 @@ def test_invoke_opus47_botocore_network_error_wrapped():
 
 def test_invoke_opus47_throttling_error_has_no_sentinel_placeholders():
     from botocore.exceptions import ClientError
+
     mock = MagicMock()
     err = ClientError(
         error_response={"Error": {"Code": "ThrottlingException", "Message": "rate exceeded"}},
@@ -133,10 +150,17 @@ def test_invoke_opus47_throttling_error_has_no_sentinel_placeholders():
 
 def test_validation_exception_temperature_not_misclassified():
     """Regression: 'temperature is deprecated for this model' must NOT classify as bedrock_model_not_available."""
-    from audio_transcription_pipeline.bedrock_client import _classify_client_error
     from botocore.exceptions import ClientError
+
+    from audio_transcription_pipeline.bedrock_client import _classify_client_error
+
     err = ClientError(
-        error_response={"Error": {"Code": "ValidationException", "Message": "`temperature` is deprecated for this model."}},
+        error_response={
+            "Error": {
+                "Code": "ValidationException",
+                "Message": "`temperature` is deprecated for this model.",
+            }
+        },
         operation_name="Converse",
     )
     result = _classify_client_error(err, model_id="us.anthropic.claude-opus-4-7")
@@ -145,8 +169,10 @@ def test_validation_exception_temperature_not_misclassified():
 
 
 def test_validation_exception_model_not_available_classified():
-    from audio_transcription_pipeline.bedrock_client import _classify_client_error
     from botocore.exceptions import ClientError
+
+    from audio_transcription_pipeline.bedrock_client import _classify_client_error
+
     for msg in [
         "Model us.anthropic.claude-opus-4-7 is not enabled for your account.",
         "Model not found.",
@@ -163,14 +189,20 @@ def test_validation_exception_model_not_available_classified():
 def test_classify_client_error_uses_client_region(monkeypatch):
     """O1: _classify_client_error must fall back to rt.meta.region_name when region kwarg is absent."""
     from unittest.mock import MagicMock
+
     from botocore.exceptions import ClientError
+
     from audio_transcription_pipeline.bedrock_client import _classify_client_error
 
     fake_rt = MagicMock()
     fake_rt.meta.region_name = "us-east-1"
     err = ClientError(
-        error_response={"Error": {"Code": "ValidationException",
-                                   "Message": "You don't have access to this model. Request access..."}},
+        error_response={
+            "Error": {
+                "Code": "ValidationException",
+                "Message": "You don't have access to this model. Request access...",
+            }
+        },
         operation_name="Converse",
     )
     result = _classify_client_error(err, rt=fake_rt, model_id="us.anthropic.claude-opus-4-7")
@@ -184,7 +216,9 @@ def test_classify_client_error_uses_client_region(monkeypatch):
 def test_invoke_opus47_rejects_unknown_model_id():
     """O3: allow-list guard."""
     from unittest.mock import MagicMock
+
     import pytest
+
     from audio_transcription_pipeline.bedrock_client import invoke_opus47
 
     mock = MagicMock()
@@ -195,7 +229,9 @@ def test_invoke_opus47_rejects_unknown_model_id():
 def test_invoke_opus47_rejects_oversized_max_tokens():
     """O3: max_tokens ceiling guard."""
     from unittest.mock import MagicMock
+
     import pytest
+
     from audio_transcription_pipeline.bedrock_client import invoke_opus47
 
     mock = MagicMock()

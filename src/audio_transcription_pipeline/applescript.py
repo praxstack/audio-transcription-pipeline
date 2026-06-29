@@ -1,7 +1,8 @@
-"""AppleScript escape + notification builder. See SPEC §2.S2 D-5.
+"""AppleScript escape + notification builder. See the design notesS2.
 
 User directive: cost is NOT surfaced in notification body.
 """
+
 from __future__ import annotations
 
 

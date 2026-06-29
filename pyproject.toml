@@ -16,7 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 diarization = ["pyannote.audio>=3.1", "torch>=2.0"]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "ruff>=0.8", "pre-commit>=3.5"]
 
 [project.scripts]
 atp = "audio_transcription_pipeline.cli:main"
@@ -34,3 +34,12 @@ packages = ["src/audio_transcription_pipeline"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]  # line length is enforced by the formatter, not the linter

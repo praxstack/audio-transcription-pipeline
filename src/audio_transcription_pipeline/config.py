@@ -1,10 +1,11 @@
 # src/audio_transcription_pipeline/config.py
-"""pipeline.toml config surface (T1.2).
+"""pipeline.toml config surface ().
 
 Runtime knobs only (chunk seconds, concurrency, model IDs, thinking effort,
 maxTokens). Data surfaces (speakers.yaml,
 spell_corrections.yaml, pseudonyms.yaml) stay under .config/.
 """
+
 from __future__ import annotations
 
 import tomllib
@@ -54,9 +55,9 @@ def load_config(path: Path | None) -> Config:
 
 _EFFORT_FIELD = {
     "scriptfix": "thinking_effort_scriptfix",
-    "insights":  "thinking_effort_insights",
-    "humanize":  "thinking_effort_humanize",
-    "notes":     "thinking_effort_notes",
+    "insights": "thinking_effort_insights",
+    "humanize": "thinking_effort_humanize",
+    "notes": "thinking_effort_notes",
 }
 
 
@@ -68,15 +69,13 @@ def build_opus_request_fields(stages: StagesConfig, stage: str) -> dict[str, Any
     Bedrock rejects it for Opus 4.7.  # ANTHROPIC-NATIVE-REJECTED
 
     Reserved for future callers that assemble Converse call kwargs directly
-    (structured-output path lands in T4.4). Production stages today route
+    (structured-output path lands in). Production stages today route
     through `invoke_opus47` in `bedrock_client.py`, which internally constructs
     the same shape from `thinking_effort=...`. If this helper is still unused
-    when T4.4 ships, delete it per YAGNI.
+    when ships, delete it per YAGNI.
     """
     if stage not in _EFFORT_FIELD:
-        raise ValueError(
-            f"unknown stage {stage!r}; known stages: {sorted(_EFFORT_FIELD)}"
-        )
+        raise ValueError(f"unknown stage {stage!r}; known stages: {sorted(_EFFORT_FIELD)}")
     effort = getattr(stages, _EFFORT_FIELD[stage])
     if effort == "off":
         return {}

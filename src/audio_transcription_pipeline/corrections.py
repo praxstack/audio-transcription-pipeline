@@ -1,17 +1,17 @@
 # src/audio_transcription_pipeline/corrections.py
-"""Corrections overlay (SPEC §2.S2 D-3).
+"""Corrections overlay.
 
 Reads output/<job_id>/corrections.jsonl (snapshot-read at Stage 30 start).
 Each entry: {chunk_index, original, corrected, reason, recorded_at, match_type?}.
 `match_type` defaults to 'first'; values: 'exact', 'first', 'all'.
 """
+
 from __future__ import annotations
 
 import json
 import logging
 from pathlib import Path
 from typing import Any
-
 
 log = logging.getLogger(__name__)
 
@@ -55,10 +55,16 @@ def apply_corrections(*, chunk_index: int, text: str, entries: list[dict[str, An
             if original in result:
                 result = result.replace(original, corrected)
             else:
-                log.warning("correction original not found (chunk=%d, match=all): %r", chunk_index, original)
+                log.warning(
+                    "correction original not found (chunk=%d, match=all): %r", chunk_index, original
+                )
         else:  # "first" (default)
             if original in result:
                 result = result.replace(original, corrected, 1)
             else:
-                log.warning("correction original not found (chunk=%d, match=first): %r", chunk_index, original)
+                log.warning(
+                    "correction original not found (chunk=%d, match=first): %r",
+                    chunk_index,
+                    original,
+                )
     return result

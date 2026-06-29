@@ -8,19 +8,20 @@ Loader precedence: session override wins **per-key**, not wholesale. The
 merged mapping's SHA256 is recorded in the humanize stage manifest, so
 editing either file invalidates the humanize cache and forces a re-render.
 
-Keys are the wrong spelling (as Voxtral emits them); values are the
-correction Opus 4.7 should substitute at humanize merge time.
+Keys are the wrong spelling (as the ASR model emits them); values are the
+correction the script-repair model should substitute at humanize merge time.
 
 Not to be confused with `corrections.py` — that is an unrelated runtime
 overlay keyed by `output/<job>/corrections.jsonl` for per-chunk edits.
 
 Schema (documented; YAML is not formally validated):
     mapping:
-      Venlafaxin: Venlafaxine
-      etizolam: Etizolam
+      kubernetis: Kubernetes
+      post gres: Postgres
     notes: |
       Optional free text. Kept for audit; not used at render time.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -34,6 +35,7 @@ import yaml
 @dataclass
 class SpellCorrectionsConfig:
     """Result of `load_spell_corrections`. Stable-hashable via `sha256`."""
+
     mapping: dict[str, str] = field(default_factory=dict)
     notes: str = ""
     source_paths: list[Path] = field(default_factory=list)

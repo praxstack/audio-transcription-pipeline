@@ -1,4 +1,5 @@
-"""Deterministic WAV chunking via ffmpeg segment (SPEC §8.6)."""
+"""Deterministic WAV chunking via ffmpeg segment."""
+
 from __future__ import annotations
 
 import subprocess
@@ -8,8 +9,16 @@ from pathlib import Path
 
 def _probe_duration(path: Path) -> float:
     out = subprocess.check_output(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-         "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(path),
+        ],
         text=True,
     ).strip()
     return float(out)
@@ -26,11 +35,22 @@ def chunk_wav(src: Path, out_dir: Path, seconds: int = 60) -> list[Path]:
     for p in existing:
         p.unlink()
     subprocess.run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-         "-i", str(src),
-         "-f", "segment", "-segment_time", str(seconds),
-         "-c:a", "copy",
-         str(out_dir / "chunk_%03d.wav")],
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            str(src),
+            "-f",
+            "segment",
+            "-segment_time",
+            str(seconds),
+            "-c:a",
+            "copy",
+            str(out_dir / "chunk_%03d.wav"),
+        ],
         check=True,
     )
     return sorted(out_dir.glob("chunk_*.wav"))

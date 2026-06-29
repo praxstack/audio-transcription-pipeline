@@ -1,5 +1,6 @@
 # src/audio_transcription_pipeline/manifests.py
-"""Atomic writes + per-stage version manifests. See SPEC §7.3, §11.2."""
+"""Atomic writes + per-stage version manifests. See the design notes"""
+
 from __future__ import annotations
 
 import hashlib
@@ -13,7 +14,7 @@ def write_atomic(path: Path, content: str) -> None:
     """Write content to path atomically: write to .tmp, fsync, rename.
 
     Guarantees: either path has full previous content OR full new content.
-    Never a partial state (SPEC §11.2).
+    Never a partial state.
     """
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

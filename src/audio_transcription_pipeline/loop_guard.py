@@ -1,9 +1,10 @@
-"""Degenerate-loop detection for Voxtral output (§8.1).
+"""Degenerate-loop detection for Voxtral output.
 
-Voxtral Small 24B occasionally loops a 10-30 char phrase until maxTokens is hit.
+The ASR model occasionally loops a 10-30 char phrase until maxTokens is hit.
 We do NOT cap tokens to fix this — per user directive, maxTokens stays generous.
 Instead we detect the loop post-response and truncate at its start.
 """
+
 from __future__ import annotations
 
 from collections import Counter

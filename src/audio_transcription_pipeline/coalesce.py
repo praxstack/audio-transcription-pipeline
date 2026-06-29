@@ -1,10 +1,10 @@
-"""Cross-chunk same-speaker coalescing (SPEC §8.3)."""
+"""Cross-chunk same-speaker coalescing."""
+
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 from typing import Any
-
 
 BLOCK_RE = re.compile(
     r"\*\*(SPEAKER_\d\d|UNKNOWN)\s*·\s*(\d{2}):(\d{2}):(\d{2})\*\*\n(.*?)(?=\n\*\*(?:SPEAKER_\d\d|UNKNOWN)\s*·|\Z)",
@@ -31,7 +31,7 @@ def parse_blocks(md: str) -> list[Block]:
 
 
 def _render_block(b: Block) -> str:
-    """Render a speaker turn block with an Obsidian block anchor (T3.9).
+    """Render a speaker turn block with an Obsidian block anchor ().
 
     The `^tHH:MM:SS` suffix lets other documents (chart.md, ACTIONS.md)
     deep-link back to the exact turn via `[[transcript.human#tHH:MM:SS|...]]`.
@@ -43,7 +43,7 @@ def _render_block(b: Block) -> str:
     return f"**{b.speaker} · {ts}**\n{b.text}\n^t{ts}"
 
 
-CHUNK_SECONDS = 60  # Chunk boundary for cross-boundary merge rule (SPEC §3.1)
+CHUNK_SECONDS = 60  # Chunk boundary for cross-boundary merge rule
 
 
 def _diarization_gap(
@@ -91,7 +91,9 @@ def _diarization_gap(
     return float(curr_turn_start) - float(prev_turn_end)
 
 
-def _same_speaker_across_chunk_boundary(prev_start: int, curr_start: int, speaker: str, turns: list[dict[str, Any]]) -> bool:
+def _same_speaker_across_chunk_boundary(
+    prev_start: int, curr_start: int, speaker: str, turns: list[dict[str, Any]]
+) -> bool:
     """True if prev and curr straddle a single chunk boundary AND the same speaker's
     diarization turn spans that boundary continuously."""
     # Only applies when prev and curr are in adjacent chunks (not separated by many chunks)
@@ -109,7 +111,7 @@ def _same_speaker_across_chunk_boundary(prev_start: int, curr_start: int, speake
 
 
 def coalesce_speaker_blocks(md: str, *, turns: list[dict[str, Any]]) -> str:
-    """Merge consecutive same-speaker blocks when SPEC §8.3 rule fires.
+    """Merge consecutive same-speaker blocks when the design notes rule fires.
 
     Rule: merge two consecutive blocks iff same speaker AND (diarization gap ≤ 1.5s
     between their turns, OR they cross a 60s chunk boundary and the same speaker's
@@ -130,11 +132,14 @@ def coalesce_speaker_blocks(md: str, *, turns: list[dict[str, Any]]) -> str:
         if prev.speaker != curr.speaker:
             merged.append(curr)
             continue
-        # Same speaker: check §8.3's two merge conditions
+        # Same speaker: check 's two merge conditions
         gap = _diarization_gap(prev.start_seconds, curr.start_seconds, turns, speaker=curr.speaker)
         close_gap = gap is not None and 0 <= gap <= 1.5
         across_boundary = _same_speaker_across_chunk_boundary(
-            prev.start_seconds, curr.start_seconds, curr.speaker, turns,
+            prev.start_seconds,
+            curr.start_seconds,
+            curr.speaker,
+            turns,
         )
         if close_gap or across_boundary:
             prev.text = prev.text + " " + curr.text

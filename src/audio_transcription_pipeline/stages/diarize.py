@@ -1,4 +1,5 @@
 """Stage 20: pyannote diarization wrapper. Reuses existing cli.diarize_segments."""
+
 from __future__ import annotations
 
 import json
@@ -11,6 +12,7 @@ from ..manifests import write_atomic
 def diarize_segments_live(wav: Path, hf_token: str, cache_dir: Path) -> list[dict[str, Any]]:
     """Wrapper so unit tests can patch it. Real impl defers to cli.diarize_segments."""
     from audio_transcription_pipeline.cli import diarize_segments
+
     return diarize_segments(
         input_path=wav,
         cache_dir=cache_dir,
@@ -22,7 +24,10 @@ def diarize_segments_live(wav: Path, hf_token: str, cache_dir: Path) -> list[dic
 
 
 def run_diarization(
-    prepared_wav: Path, out_json: Path, hf_token: str, cache_dir: Path,
+    prepared_wav: Path,
+    out_json: Path,
+    hf_token: str,
+    cache_dir: Path,
 ) -> list[dict[str, Any]]:
     if out_json.exists() and out_json.stat().st_size > 0:
         return json.loads(out_json.read_text(encoding="utf-8"))

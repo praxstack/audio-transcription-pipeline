@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from audio_transcription_pipeline.corrections import load_corrections, apply_corrections
+from audio_transcription_pipeline.corrections import apply_corrections, load_corrections
 
 
 def _write_jsonl(path: Path, entries: list[dict]):
@@ -15,10 +15,25 @@ def test_load_corrections_returns_empty_when_missing(tmp_path: Path):
 
 def test_load_corrections_parses_valid_entries(tmp_path: Path):
     p = tmp_path / "c.jsonl"
-    _write_jsonl(p, [
-        {"chunk_index": 0, "original": "next", "corrected": "nxt", "reason": "typo", "recorded_at": "2026-05-02T00:00:00Z"},
-        {"chunk_index": 1, "original": "session", "corrected": "Session", "reason": "caps", "recorded_at": "2026-05-02T00:00:00Z"},
-    ])
+    _write_jsonl(
+        p,
+        [
+            {
+                "chunk_index": 0,
+                "original": "next",
+                "corrected": "nxt",
+                "reason": "typo",
+                "recorded_at": "2026-05-02T00:00:00Z",
+            },
+            {
+                "chunk_index": 1,
+                "original": "session",
+                "corrected": "Session",
+                "reason": "caps",
+                "recorded_at": "2026-05-02T00:00:00Z",
+            },
+        ],
+    )
     entries = load_corrections(p)
     assert len(entries) == 2
     assert entries[0]["chunk_index"] == 0
@@ -28,7 +43,9 @@ def test_load_corrections_parses_valid_entries(tmp_path: Path):
 def test_load_corrections_tolerates_trailing_invalid_line(tmp_path: Path):
     p = tmp_path / "c.jsonl"
     p.write_text(
-        json.dumps({"chunk_index": 0, "original": "x", "corrected": "y", "reason": "", "recorded_at": ""})
+        json.dumps(
+            {"chunk_index": 0, "original": "x", "corrected": "y", "reason": "", "recorded_at": ""}
+        )
         + "\n{"  # incomplete trailing line
     )
     entries = load_corrections(p)
@@ -48,13 +65,18 @@ def test_apply_corrections_all_match(tmp_path: Path):
 
 
 def test_apply_corrections_exact_match(tmp_path: Path):
-    entries = [{"chunk_index": 0, "original": "hello", "corrected": "goodbye", "match_type": "exact"}]
+    entries = [
+        {"chunk_index": 0, "original": "hello", "corrected": "goodbye", "match_type": "exact"}
+    ]
     assert apply_corrections(chunk_index=0, text="hello", entries=entries) == "goodbye"
-    assert apply_corrections(chunk_index=0, text="hello world", entries=entries) == "hello world"  # not exact
+    assert (
+        apply_corrections(chunk_index=0, text="hello world", entries=entries) == "hello world"
+    )  # not exact
 
 
 def test_apply_corrections_missing_original_logs_warning(tmp_path: Path, caplog):
     import logging
+
     entries = [{"chunk_index": 0, "original": "missing", "corrected": "x", "match_type": "first"}]
     with caplog.at_level(logging.WARNING):
         out = apply_corrections(chunk_index=0, text="unchanged", entries=entries)
@@ -69,7 +91,7 @@ def test_apply_corrections_ignores_other_chunks(tmp_path: Path):
 
 
 def test_apply_corrections_duplicate_original_applied_in_file_order(tmp_path: Path):
-    """SPEC §2.S2 D-3 + §15 T-U11: duplicate (chunk_index, original) entries
+    """the design notesS2 + : duplicate (chunk_index, original) entries
     apply in file-append order."""
     entries = [
         {"chunk_index": 0, "original": "foo", "corrected": "bar", "match_type": "first"},

@@ -12,14 +12,15 @@ Schema (documented; YAML is not formally validated):
     mapping:
       # Short form — display name only. export_class defaults to
       # quoted_with_attribution_false (the safe default).
-      SPEAKER_00: Dr Pallavi
+      SPEAKER_00: Alex
       # Long form — opt in to attributed-verbatim export for specific speakers.
       SPEAKER_01:
-        display_name: Prax Lannister
+        display_name: Jordan
         export_class: quoted_with_attribution_true
     notes: |
       Optional free text. Kept for audit; not used at render time.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -27,15 +28,15 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 import yaml
 
-
-VALID_EXPORT_CLASSES = frozenset({
-    "quoted_with_attribution_true",
-    "quoted_with_attribution_false",
-})
+VALID_EXPORT_CLASSES = frozenset(
+    {
+        "quoted_with_attribution_true",
+        "quoted_with_attribution_false",
+    }
+)
 
 DEFAULT_EXPORT_CLASS = "quoted_with_attribution_false"
 
@@ -43,6 +44,7 @@ DEFAULT_EXPORT_CLASS = "quoted_with_attribution_false"
 @dataclass
 class SpeakerConfig:
     """Result of `load_speakers_yaml`. Stable-hashable via `sha256`."""
+
     mapping: dict[str, str] = field(default_factory=dict)
     notes: str = ""
     source_path: Path | None = None
@@ -85,8 +87,7 @@ def _load_single(path: Path | None) -> tuple[dict[str, str], dict[str, str], str
     for k, v in mapping.items():
         if not isinstance(k, str):
             raise ValueError(
-                f"speakers.yaml at {path}: mapping keys must be strings, "
-                f"got {type(k).__name__}"
+                f"speakers.yaml at {path}: mapping keys must be strings, got {type(k).__name__}"
             )
         if isinstance(v, dict):
             display_name = v.get("display_name")
@@ -141,7 +142,7 @@ def apply_mapping(md: str, mapping: dict[str, str]) -> tuple[str, dict[str, int]
     """Substitute `**SPEAKER_NN · HH:MM:SS**` → `**<display> · HH:MM:SS**`.
 
     Returns (mapped_md, per_speaker_counts). Non-ASCII display names and names
-    with regex metacharacters (like "Dr. Pallavi (she/her)") are handled by
+    with regex metacharacters (like "Dr. Smith (she/her)") are handled by
     re.escape on the pattern side and literal-replacement on the output.
 
     Unmapped speakers pass through unchanged. Counts only include speakers

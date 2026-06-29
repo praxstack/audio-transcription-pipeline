@@ -1,9 +1,12 @@
 # tests/unit/test_spell_corrections.py
 from pathlib import Path
+
 import pytest
 
 from audio_transcription_pipeline.spell_corrections import (
-    SpellCorrectionsConfig, load_spell_corrections, render_spell_corrections_block,
+    SpellCorrectionsConfig,
+    load_spell_corrections,
+    render_spell_corrections_block,
 )
 
 
@@ -16,29 +19,29 @@ def test_empty_when_both_paths_absent(tmp_path: Path):
 
 def test_project_only_loads_mapping(tmp_path: Path):
     proj = tmp_path / "project.yaml"
-    proj.write_text("mapping:\n  Venlafaxin: Venlafaxine\n  etizolam: Etizolam\n")
+    proj.write_text("mapping:\n  kubernetis: Kubernetes\n  post gres: Postgres\n")
     cfg = load_spell_corrections(project_path=proj, session_path=None)
-    assert cfg.mapping == {"Venlafaxin": "Venlafaxine", "etizolam": "Etizolam"}
+    assert cfg.mapping == {"kubernetis": "Kubernetes", "post gres": "Postgres"}
     assert cfg.sha256  # non-empty
 
 
 def test_session_override_wins_per_key(tmp_path: Path):
     proj = tmp_path / "project.yaml"
     sess = tmp_path / "session.yaml"
-    proj.write_text("mapping:\n  Venlafaxin: Venlafaxine\n  etizolam: Etizolam\n")
-    sess.write_text("mapping:\n  Venlafaxin: Venlafaxine XR\n")   # override one key, keep other
+    proj.write_text("mapping:\n  kubernetis: Kubernetes\n  post gres: Postgres\n")
+    sess.write_text("mapping:\n  kubernetis: Kubernetes Engine\n")  # override one key, keep other
     cfg = load_spell_corrections(project_path=proj, session_path=sess)
-    assert cfg.mapping == {"Venlafaxin": "Venlafaxine XR", "etizolam": "Etizolam"}
+    assert cfg.mapping == {"kubernetis": "Kubernetes Engine", "post gres": "Postgres"}
 
 
 def test_sha256_is_deterministic(tmp_path: Path):
     proj = tmp_path / "project.yaml"
-    proj.write_text("mapping:\n  Venlafaxin: Venlafaxine\n")
+    proj.write_text("mapping:\n  kubernetis: Kubernetes\n")
     cfg1 = load_spell_corrections(project_path=proj, session_path=None)
     cfg2 = load_spell_corrections(project_path=proj, session_path=None)
     assert cfg1.sha256 == cfg2.sha256
     # Different content → different sha
-    proj.write_text("mapping:\n  Venlafaxin: Venlafaxine XR\n")
+    proj.write_text("mapping:\n  kubernetis: Kubernetes Engine\n")
     cfg3 = load_spell_corrections(project_path=proj, session_path=None)
     assert cfg3.sha256 != cfg1.sha256
 
@@ -66,12 +69,18 @@ def test_render_spell_corrections_block_empty():
 
 def test_render_spell_corrections_block_wraps_in_xml_tag():
     cfg = SpellCorrectionsConfig(
-        mapping={"Venlafaxin": "Venlafaxine", "etizolam": "Etizolam"},
-        notes="", source_paths=[], sha256="abc",
+        mapping={"kubernetis": "Kubernetes", "post gres": "Postgres"},
+        notes="",
+        source_paths=[],
+        sha256="abc",
     )
     rendered = render_spell_corrections_block(cfg)
     assert rendered.startswith("\n<spell_corrections>")
     assert rendered.endswith("</spell_corrections>")
     # Each mapping pair appears on a line in the block, stable-ordered by key.
-    lines = [l.strip() for l in rendered.splitlines() if l.strip() and not l.strip().startswith("<")]
-    assert lines == ["Venlafaxin: Venlafaxine", "etizolam: Etizolam"]
+    lines = [
+        line.strip()
+        for line in rendered.splitlines()
+        if line.strip() and not line.strip().startswith("<")
+    ]
+    assert lines == ["kubernetis: Kubernetes", "post gres: Postgres"]

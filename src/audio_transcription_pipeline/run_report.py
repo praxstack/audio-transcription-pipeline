@@ -4,6 +4,7 @@
 User directive: NO cost gating, NO --max-cost-usd, NO pre-flight abort.
 Cost appears only in metadata.json and run_report.md for curiosity.
 """
+
 from __future__ import annotations
 
 import json
@@ -13,10 +14,9 @@ from typing import Any
 
 from .manifests import write_atomic
 
-
 BEDROCK_PRICING_USD_PER_M = {
     "mistral.voxtral-small-24b-2507": {"input": 1.00, "output": 3.00},
-    "us.anthropic.claude-opus-4-7":    {"input": 5.00, "output": 25.00},
+    "us.anthropic.claude-opus-4-7": {"input": 5.00, "output": 25.00},
     "us.anthropic.claude-opus-4-6-v1": {"input": 5.00, "output": 25.00},
 }
 
@@ -32,8 +32,15 @@ def estimate_cost(usage_by_model: dict[str, dict[str, int]]) -> float:
     return round(total, 2)
 
 
-def write_success_report(out_path: Path, *, job_id: str, duration_min: float, cost_usd: float,
-                          artifacts: list[dict[str, Any]], totals: dict[str, Any]) -> None:
+def write_success_report(
+    out_path: Path,
+    *,
+    job_id: str,
+    duration_min: float,
+    cost_usd: float,
+    artifacts: list[dict[str, Any]],
+    totals: dict[str, Any],
+) -> None:
     lines = [
         f"# Run Report — {job_id}",
         f"_Generated: {time.strftime('%Y-%m-%d %H:%M:%S')}_",
@@ -49,10 +56,17 @@ def write_success_report(out_path: Path, *, job_id: str, duration_min: float, co
     write_atomic(out_path, "\n".join(lines))
 
 
-def write_failure_report(out_path: Path, *, job_id: str, stage: str,
-                          error_category: str, error_message: str,
-                          last_completed_stage: str | None, cost_so_far: float,
-                          output_dir: Path) -> None:
+def write_failure_report(
+    out_path: Path,
+    *,
+    job_id: str,
+    stage: str,
+    error_category: str,
+    error_message: str,
+    last_completed_stage: str | None,
+    cost_so_far: float,
+    output_dir: Path,
+) -> None:
     body = (
         f"# Run Report (FAILED) — {job_id}\n\n"
         f"Stage failed: **{stage}**\n"
